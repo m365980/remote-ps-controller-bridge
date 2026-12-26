@@ -1,0 +1,226 @@
+{
+  "description": "Canonical byte-for-byte test vectors for @ps-bridge/shared-protocol (docs/02-system-architecture-and-mvp.md §3)",
+  "inputFrames": [
+    {
+      "name": "neutral_dualsense",
+      "input": {
+        "msgType": 1,
+        "sequenceNumber": 0,
+        "timestampUs": "0",
+        "buttons": 0,
+        "leftStickX": 0,
+        "leftStickY": 0,
+        "rightStickX": 0,
+        "rightStickY": 0,
+        "l2Trigger": 0,
+        "r2Trigger": 0,
+        "touch0": {
+          "active": false,
+          "id": 0,
+          "x": 0,
+          "y": 0
+        },
+        "touch1": {
+          "active": false,
+          "id": 0,
+          "x": 0,
+          "y": 0
+        },
+        "gyro": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "accel": {
+          "x": 0,
+          "y": 4096,
+          "z": 0
+        },
+        "controllerType": 3,
+        "batteryLevel": 127,
+        "charging": false
+      },
+      "hex": "5350010100000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000037f"
+    },
+    {
+      "name": "dualsense_full_sweep",
+      "input": {
+        "msgType": 1,
+        "sequenceNumber": 1024,
+        "timestampUs": "1700000001234567",
+        "buttons": 521557,
+        "leftStickX": -32767,
+        "leftStickY": 32767,
+        "rightStickX": 16384,
+        "rightStickY": -16384,
+        "l2Trigger": 255,
+        "r2Trigger": 128,
+        "touch0": {
+          "active": true,
+          "id": 7,
+          "x": 1919,
+          "y": 1079
+        },
+        "touch1": {
+          "active": true,
+          "id": 42,
+          "x": 960,
+          "y": 540
+        },
+        "gyro": {
+          "x": -12345,
+          "y": 23456,
+          "z": -500
+        },
+        "accel": {
+          "x": 1024,
+          "y": 4096,
+          "z": -2048
+        },
+        "controllerType": 3,
+        "batteryLevel": 85,
+        "charging": true
+      },
+      "hex": "535001010004000087163118240a060055f507000180ff7f004000c0ff80877f7743aac0c321c7cfa05b0cfe0004001000f803d5"
+    },
+    {
+      "name": "dualsense_edge_paddles",
+      "input": {
+        "msgType": 1,
+        "sequenceNumber": 9001,
+        "timestampUs": "987654321000",
+        "buttons": 8270609,
+        "leftStickX": 12000,
+        "leftStickY": -24000,
+        "rightStickX": -32767,
+        "rightStickY": 1,
+        "l2Trigger": 64,
+        "r2Trigger": 200,
+        "touch0": {
+          "active": true,
+          "id": 1,
+          "x": 512,
+          "y": 256
+        },
+        "touch1": {
+          "active": false,
+          "id": 0,
+          "x": 0,
+          "y": 0
+        },
+        "gyro": {
+          "x": 32767,
+          "y": -32767,
+          "z": 0
+        },
+        "accel": {
+          "x": 0,
+          "y": 8192,
+          "z": -8192
+        },
+        "controllerType": 4,
+        "batteryLevel": 100,
+        "charging": true
+      },
+      "hex": "535001012923000068f3c8f4e500000011337e00e02e40a20180010040c88100021000000000ff7f018000000000002000e004e4"
+    },
+    {
+      "name": "ds4_v2_keepalive",
+      "input": {
+        "msgType": 2,
+        "sequenceNumber": 55,
+        "timestampUs": "55000000",
+        "buttons": 49392,
+        "leftStickX": 0,
+        "leftStickY": -32767,
+        "rightStickX": 32767,
+        "rightStickY": 0,
+        "l2Trigger": 10,
+        "r2Trigger": 250,
+        "touch0": {
+          "active": true,
+          "id": 12,
+          "x": 1919,
+          "y": 941
+        },
+        "touch1": {
+          "active": true,
+          "id": 13,
+          "x": 1,
+          "y": 941
+        },
+        "gyro": {
+          "x": 250,
+          "y": -250,
+          "z": 100
+        },
+        "accel": {
+          "x": -128,
+          "y": 4096,
+          "z": 256
+        },
+        "controllerType": 2,
+        "batteryLevel": 42,
+        "charging": false
+      },
+      "hex": "5350010237000000c03b470300000000f0c0000000000180ff7f00000afa8c7fd73a8d01d03afa0006ff640080ff00100001022a"
+    }
+  ],
+  "pingPongFrames": [
+    {
+      "name": "ping_probe",
+      "input": {
+        "msgType": 16,
+        "pingSeq": 42,
+        "originSendUs": "1700000000123456",
+        "peerProcessDeltaUs": "0"
+      },
+      "hex": "535001102a00000040222018240a06000000000000000000"
+    },
+    {
+      "name": "pong_reply",
+      "input": {
+        "msgType": 17,
+        "pingSeq": 42,
+        "originSendUs": "1700000000123456",
+        "peerProcessDeltaUs": "350"
+      },
+      "hex": "535001112a00000040222018240a06005e01000000000000"
+    }
+  ],
+  "encryptedEnvelopes": [
+    {
+      "name": "chacha20_poly1305_input_B_to_A",
+      "cipherSuite": 1,
+      "direction": "B->A",
+      "keyEpoch": 0,
+      "packetCounter": 1,
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "nonceHex": "423241000000000001000000",
+      "plaintextHex": "535001010004000087163118240a060055f507000180ff7f004000c0ff80877f7743aac0c321c7cfa05b0cfe0004001000f803d5",
+      "envelopeHex": "5045010100003400010000008e43a1da6cba546db271bf5365db25d76525c92d3a76145e38960b42d268694088eefedd0d85cdbc8e1c593193819868d541548e71381ce32790643a71b00eaf58cd964b"
+    },
+    {
+      "name": "aes_256_gcm_input_B_to_A",
+      "cipherSuite": 2,
+      "direction": "B->A",
+      "keyEpoch": 1,
+      "packetCounter": 42,
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "nonceHex": "42324100010000002a000000",
+      "plaintextHex": "535001010004000087163118240a060055f507000180ff7f004000c0ff80877f7743aac0c321c7cfa05b0cfe0004001000f803d5",
+      "envelopeHex": "50450102010034002a000000255d3cd3c49d524bd69541c9926a64d1050c2883f79aaa475395191c9b47e342db2e981369c69533049cc1e7e10f450e3a661fb9674ebfb627945c2db596c62aca4554d6"
+    },
+    {
+      "name": "chacha20_poly1305_ping_A_to_B",
+      "cipherSuite": 1,
+      "direction": "A->B",
+      "keyEpoch": 0,
+      "packetCounter": 7,
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "nonceHex": "413242000000000007000000",
+      "plaintextHex": "535001102a00000040222018240a06000000000000000000",
+      "envelopeHex": "504501010000180007000000c96c6503fdbf297566e408289301f7662f62c2621efd577b32a92364dd0bda6690dfd7995b43318f"
+    }
+  ]
+}

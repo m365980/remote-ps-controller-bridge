@@ -1,0 +1,35 @@
+{
+  "name": "@ps-bridge/ps-bridge",
+  "version": "0.1.0",
+  "description": "User A PlayStation Input Bridge daemon with 5-gate E2EE validation pipeline, 120ms dead-man watchdog, and pluggable console output drivers (Remote Play LAN, GIMX UDP v7.1, Virtual Gamepad, Mock Loopback).",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "bin": {
+    "ps-bridge": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/test/*.test.js",
+    "start": "node dist/src/cli.js",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
+  },
+  "dependencies": {
+    "@ps-bridge/shared-protocol": "0.1.0",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}

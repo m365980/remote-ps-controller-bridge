@@ -1,0 +1,32 @@
+{
+  "name": "remote-ps-controller-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Low-latency peer-to-peer mobile and host bridge for transmitting physical PS4 and PS5 controller inputs over the internet to a target PlayStation console.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/shared-protocol",
+    "packages/backend-server",
+    "packages/ps-bridge"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "node --test packages/ps-bridge/dist/test/**/*.e2e.test.js",
+    "clean": "npm run clean --workspaces --if-present"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3"
+  }
+}
