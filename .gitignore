@@ -1,0 +1,142 @@
+# =============================================================================
+# Operating System & Finder
+# =============================================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+Desktop.ini
+
+# =============================================================================
+# Node.js / TypeScript
+# =============================================================================
+node_modules/
+dist/
+build/
+out/
+coverage/
+.nyc_output/
+.npm/
+.pnpm-store/
+.yarn/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# =============================================================================
+# Flutter / Dart
+# =============================================================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+*.iml
+
+# =============================================================================
+# iOS / macOS / Swift / Xcode
+# =============================================================================
+DerivedData/
+Pods/
+Podfile.lock
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+timeline.xctimeline
+playground.xcworkspace
+.swiftpm/
+.build/
+
+# =============================================================================
+# Android / Kotlin / Gradle
+# =============================================================================
+.gradle/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.cxx/
+.externalNativeBuild/
+
+# =============================================================================
+# Python / Rust / C / C++
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+target/
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+*.exe
+*.a
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# =============================================================================
+# Databases & Local Storage
+# =============================================================================
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# =============================================================================
+# Environment Variables, Secrets & Credentials
+# =============================================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+*credentials*.json
+*secret*.json
+.rp-credentials*
+.psn-token*
+
+# =============================================================================
+# IDEs, Editors & Temporary Logs
+# =============================================================================
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+*.log
+logs/
+tmp/
+temp/
