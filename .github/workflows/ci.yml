@@ -49,9 +49,22 @@ jobs:
       - name: Run live end-to-end verification
         run: node scripts/verify-e2e.mjs
 
+      - name: Setup Python 3.12 for companion E2E
+        if: matrix.node-version == '24'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run cross-language Node-to-Python companion E2E
+        if: matrix.node-version == '24'
+        run: node scripts/verify-companion-e2e.mjs
+
   python-companion:
     name: Python Virtual Gamepad Companion
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/virtual-gamepad-companion
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -62,7 +75,7 @@ jobs:
           python-version: '3.12'
 
       - name: Run companion unit tests
-        run: python3 -m unittest discover -s packages/virtual-gamepad-companion/tests -v
+        run: python3 -m unittest discover -s tests -v
 
   apple-controller-kit:
     name: Apple Controller Kit (Swift)
@@ -84,10 +97,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Flutter (stable)
+      - name: Setup Flutter 3.47.8
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.47.8'
           cache: true
 
       - name: Install Flutter packages

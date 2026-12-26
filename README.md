@@ -51,6 +51,7 @@ Pre-coding engineering specifications and companion setup guides:
 | :--- | :--- |
 | [**01 — Technical Feasibility, OS Restrictions & PlayStation Input Injection Analysis**](./docs/01-feasibility-and-limitations.md) | iOS `GameController.framework` and Android `InputManager` / `hid-playstation` capabilities and quirks, why unjailbroken smartphones cannot directly spoof Bluetooth Classic/USB HID controllers to PS4/PS5, and comparative evaluation of all 4 PlayStation input injection approaches. |
 | [**02 — System Architecture, Binary Wire Protocol & MVP Specification**](./docs/02-system-architecture-and-mvp.md) | End-to-end P2P/Relay topology and latency budgets, tech stack selection, exact byte offsets for the 52-byte `ControllerInputFrame` and 80-byte E2EE `EncryptedEnvelope`, 120 ms watchdog state machine, 10 clean SOLID modules, 10 UI screens, hardware-software matrices, and incremental verification plan. |
+| [**03 — Hardware Deployment & Field Testing Guide**](./docs/03-hardware-deployment-and-testing.md) | Step-by-step guide for self-hosting backend + `coturn` + Prometheus `/metrics`, PS4/PS5 Remote Play pairing, Windows `ViGEmBus` / Linux `/dev/uinput` / GIMX setups, physical Android/iOS deployment, and end-to-end field validation checklist. |
 | [**Virtual Gamepad Companion Guide**](./packages/virtual-gamepad-companion/README.md) | Windows `ViGEmBus` + official Sony PS Remote Play setup, Linux `/dev/uinput` udev rules, macOS loopback testing, and `ps-bridge-companion` CLI usage. |
 
 ---
@@ -59,10 +60,11 @@ Pre-coding engineering specifications and companion setup guides:
 
 ```text
 remote-ps-controller-bridge/
-├── .github/workflows/ci.yml               # GitHub Actions (Node 22/24 + E2E, Python, Swift macOS, Flutter)
+├── .github/workflows/ci.yml               # GitHub Actions (Node 22/24 + E2E + companion E2E, Python, Swift macOS, Flutter 3.47.8)
 ├── docs/
 │   ├── 01-feasibility-and-limitations.md   # Platform & PS4/PS5 protocol feasibility analysis
-│   └── 02-system-architecture-and-mvp.md   # System architecture, wire spec & MVP blueprint
+│   ├── 02-system-architecture-and-mvp.md   # System architecture, wire spec & MVP blueprint
+│   └── 03-hardware-deployment-and-testing.md # Hardware deployment & field validation guide
 ├── infra/
 │   └── coturn/turnserver.conf.template     # Production TURN server config template
 ├── packages/
@@ -74,7 +76,8 @@ remote-ps-controller-bridge/
 ├── apps/
 │   └── mobile_app/                         # Flutter 3.47 mobile app (10 screens, Riverpod, settings persistence, native Swift & Kotlin plugins)
 ├── scripts/
-│   └── verify-e2e.mjs                      # Live multi-process end-to-end verification harness
+│   ├── verify-e2e.mjs                      # Live multi-process end-to-end verification harness
+│   └── verify-companion-e2e.mjs            # Cross-language Node.js VirtualGamepadDriver -> Python companion UDP E2E harness
 ├── .env.example                            # Documented backend & bridge environment variables (placeholders only)
 ├── Dockerfile.backend                      # Multi-stage non-root backend container
 ├── Dockerfile.ps-bridge                    # Multi-stage non-root PlayStation Input Bridge container
@@ -123,6 +126,7 @@ npm test
 
 ```bash
 node scripts/verify-e2e.mjs
+node scripts/verify-companion-e2e.mjs
 ```
 
 ### Run Python Virtual Gamepad Companion Tests & Daemon
@@ -189,14 +193,14 @@ All automated checks below were executed locally on `macos_arm64` (`Node v26.13.
 | **`apps/mobile_app`** | `flutter analyze && flutter test` | **0 analyzer issues, 25/25 passed** (byte-exact `vectors.json` incl. E2EE, settings persistence, all 10 screens) |
 | **Native Mobile Builds** | `flutter build macos/ios/apk` | **macOS PASS** (`ps_bridge_app.app`), **iOS Simulator PASS** (`Runner.app`), **Android `arm64` APK PASS** (`app-debug.apk`, `75M`) |
 | **Live Multi-Process E2E** | `node scripts/verify-e2e.mjs` | **8/8 stages passed** (`9.70s`; 1,000/1,000 encrypted 80B frames at 120 Hz, `P99 = 0.274 ms`, `PING` RTT `0.71 ms`, 100% attack rejection, watchdog silent freeze `136.1 ms` & socket cut `18.6 ms`) |
-| **CI & Compose Config** | YAML parse & `docker compose config` | **PASS** (`.github/workflows/ci.yml` 4 jobs, `docker-compose.yml` 3 services) |
+| **Cross-Language Companion E2E** | `node scripts/verify-companion-e2e.mjs` | **5/5 stages passed** (live Node.js `VirtualGamepadDriver` -> Python `CompanionUdpServer` 48B LE UDP: 24/24 byte-exact frames, `120 ms` watchdog auto-reset, strict malformed packet rejection & recovery `seq=100`, graceful exit `0`) |
+| **CI & Compose Config** | YAML parse & `docker compose config` | **PASS** (`.github/workflows/ci.yml` 4 jobs w/ pinned Flutter `3.47.8`, `docker-compose.yml` 3 services) |
 
 ### Validation Limits
 
 - **Physical hardware & PSN credentials:** Live pairing and gameplay injection against physical PS4 / PS5 consoles, physical Bluetooth DualShock 4 / DualSense latency benchmarks on iOS/Android, and real `ViGEmBus` / Linux `/dev/uinput` kernel device injection require target hardware and were verified via loopback simulators, mocked driver modules, and unit/widget suites.
 - **Android multi-ABI APK:** `flutter build apk --debug --target-platform android-arm64` compiled and packaged cleanly; the full multi-ABI build hit a host network error (`No route to host`) while fetching `armeabi_v7a_debug` and `x86_64_debug` engine artifacts from `storage.googleapis.com`.
 - **Docker daemon:** `docker compose config` passed, but `docker build` was not executed locally because the Docker daemon was not running.
-- **Cross-process Node-to-Python UDP test:** Both `VirtualGamepadDriver.ts` and `companion/protocol.py` were verified against the exact same 48-byte LE struct specification (`<HBBIIhhhhBBHHHHhhhhhhBBB3s` on `127.0.0.1:51920`); a live cross-process Node-to-Python UDP run was skipped during QA because the unsandboxed inline invocation prompt timed out.
 
 ## License
 
