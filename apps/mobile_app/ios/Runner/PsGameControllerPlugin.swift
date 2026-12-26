@@ -210,33 +210,25 @@ final class PsGameControllerPlugin: NSObject, FlutterStreamHandler {
 
     if let ds = gamepad as? GCDualSenseGamepad {
       if ds.touchpadButton.isPressed { buttons |= 0x00020000 }
-      let p0 = ds.touchpadPrimary
-      t0Active = abs(p0.xAxis.value) > 0.0001 || abs(p0.yAxis.value) > 0.0001
-      if t0Active {
-        t0X = Int(((p0.xAxis.value + 1.0) * 0.5) * 1919.0).clamped(to: 0...1919)
-        t0Y = Int(((1.0 - p0.yAxis.value) * 0.5) * maxY).clamped(to: 0...1079)
-      }
-      let p1 = ds.touchpadSecondary
-      t1Active = abs(p1.xAxis.value) > 0.0001 || abs(p1.yAxis.value) > 0.0001
-      if t1Active {
-        t1X = Int(((p1.xAxis.value + 1.0) * 0.5) * 1919.0).clamped(to: 0...1919)
-        t1Y = Int(((1.0 - p1.yAxis.value) * 0.5) * maxY).clamped(to: 0...1079)
-      }
+      let t0 = mapTouchpad(ds.touchpadPrimary, maxY: maxY)
+      t0Active = t0.active
+      t0X = t0.x
+      t0Y = t0.y
+      let t1 = mapTouchpad(ds.touchpadSecondary, maxY: maxY)
+      t1Active = t1.active
+      t1X = t1.x
+      t1Y = t1.y
     } else if let ds4 = gamepad as? GCDualShockGamepad {
       maxY = 941.0
       if ds4.touchpadButton.isPressed { buttons |= 0x00020000 }
-      let p0 = ds4.touchpadPrimary
-      t0Active = abs(p0.xAxis.value) > 0.0001 || abs(p0.yAxis.value) > 0.0001
-      if t0Active {
-        t0X = Int(((p0.xAxis.value + 1.0) * 0.5) * 1919.0).clamped(to: 0...1919)
-        t0Y = Int(((1.0 - p0.yAxis.value) * 0.5) * maxY).clamped(to: 0...941)
-      }
-      let p1 = ds4.touchpadSecondary
-      t1Active = abs(p1.xAxis.value) > 0.0001 || abs(p1.yAxis.value) > 0.0001
-      if t1Active {
-        t1X = Int(((p1.xAxis.value + 1.0) * 0.5) * 1919.0).clamped(to: 0...1919)
-        t1Y = Int(((1.0 - p1.yAxis.value) * 0.5) * maxY).clamped(to: 0...941)
-      }
+      let t0 = mapTouchpad(ds4.touchpadPrimary, maxY: maxY)
+      t0Active = t0.active
+      t0X = t0.x
+      t0Y = t0.y
+      let t1 = mapTouchpad(ds4.touchpadSecondary, maxY: maxY)
+      t1Active = t1.active
+      t1X = t1.x
+      t1Y = t1.y
     }
 
     var bytes = Data(count: 52)
@@ -289,6 +281,21 @@ final class PsGameControllerPlugin: NSObject, FlutterStreamHandler {
     }
 
     sink(FlutterStandardTypedData(bytes: bytes))
+  }
+
+  private func mapTouchpad(_ pad: GCControllerDirectionPad?, maxY: Double) -> (active: Bool, x: Int, y: Int) {
+    guard let pad else { return (false, 0, 0) }
+    let rawX = Double(pad.xAxis.value)
+    let rawY = Double(pad.yAxis.value)
+    if abs(rawX) <= 0.0001 && abs(rawY) <= 0.0001 {
+      return (false, 0, 0)
+    }
+    let normX = (rawX + 1.0) * 0.5
+    let normY = (1.0 - rawY) * 0.5
+    let maxYInt = Int(maxY)
+    let x = Int((normX * 1919.0).rounded()).clamped(to: 0...1919)
+    let y = Int((normY * maxY).rounded()).clamped(to: 0...maxYInt)
+    return (true, x, y)
   }
 
   private func scaleStick(_ value: Float) -> Int16 {

@@ -1,0 +1,87 @@
+"""PS Bridge Virtual Gamepad Companion daemon.
+
+Receives 48-byte fixed little-endian UDP IPC frames emitted by
+``packages/ps-bridge/src/drivers/VirtualGamepadDriver.ts`` and maps them to a
+virtual DualShock 4 backend (Windows ViGEmBus, Linux uinput, or loopback).
+"""
+
+from .backends import (
+    BackendError,
+    BackendUnavailableError,
+    LinuxUinputBackend,
+    LoopbackRecorderBackend,
+    VirtualGamepadBackend,
+    WindowsVigemBackend,
+    create_backend,
+)
+from .protocol import (
+    ACCEL_ONE_G_RAW,
+    ACTIVE_BUTTON_MASK,
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    DEFAULT_WATCHDOG_MS,
+    FLAG_NEUTRAL_SAFE_STATE,
+    FLAG_TOUCH0_ACTIVE,
+    FLAG_TOUCH1_ACTIVE,
+    FRAME_SIZE,
+    MAGIC,
+    RESERVED_BUTTON_MASK,
+    STICK_FORBIDDEN,
+    STICK_MAX,
+    STICK_MIN,
+    VERSION,
+    Buttons,
+    ControllerType,
+    FrameHeaderError,
+    FrameLengthError,
+    FrameValidationError,
+    MotionVector,
+    ProtocolError,
+    TouchPoint,
+    VirtualGamepadFrame,
+    create_neutral_frame,
+    decode_frame,
+    encode_frame,
+)
+from .server import CompanionUdpServer, ServerStats
+from .watchdog import DeadManWatchdog
+
+__all__ = [
+    "ACCEL_ONE_G_RAW",
+    "ACTIVE_BUTTON_MASK",
+    "BackendError",
+    "BackendUnavailableError",
+    "Buttons",
+    "CompanionUdpServer",
+    "ControllerType",
+    "DEFAULT_HOST",
+    "DEFAULT_PORT",
+    "DEFAULT_WATCHDOG_MS",
+    "DeadManWatchdog",
+    "FLAG_NEUTRAL_SAFE_STATE",
+    "FLAG_TOUCH0_ACTIVE",
+    "FLAG_TOUCH1_ACTIVE",
+    "FRAME_SIZE",
+    "FrameHeaderError",
+    "FrameLengthError",
+    "FrameValidationError",
+    "LinuxUinputBackend",
+    "LoopbackRecorderBackend",
+    "MAGIC",
+    "MotionVector",
+    "ProtocolError",
+    "RESERVED_BUTTON_MASK",
+    "ServerStats",
+    "STICK_FORBIDDEN",
+    "STICK_MAX",
+    "STICK_MIN",
+    "TouchPoint",
+    "VERSION",
+    "VirtualGamepadBackend",
+    "VirtualGamepadFrame",
+    "WindowsVigemBackend",
+    "create_backend",
+    "create_neutral_frame",
+    "decode_frame",
+    "encode_frame",
+]

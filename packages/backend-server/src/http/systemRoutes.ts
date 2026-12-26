@@ -1,4 +1,6 @@
 import type { IceServerConfig } from '../config.js';
+import type { MetricsRegistry } from '../metrics.js';
+import type { RelayStats } from '../signaling-relay/types.js';
 import type { HttpRouter } from './router.js';
 
 export function registerSystemRoutes(
@@ -8,15 +10,8 @@ export function registerSystemRoutes(
     dbDriver: 'sqlite' | 'postgres';
     isDbHealthy: () => boolean;
     iceServers: IceServerConfig[];
-    getRelayStats: () => {
-      activeRooms: number;
-      connectedSockets: number;
-      onlineUsers: number;
-      binaryRelayed: number;
-      binaryDroppedInvalid: number;
-      binaryDroppedRateLimit: number;
-      bytesRelayed: number;
-    };
+    metrics: MetricsRegistry;
+    getRelayStats: () => RelayStats;
   },
 ): void {
   router.get('/health', (ctx) => {
@@ -31,6 +26,19 @@ export function registerSystemRoutes(
       uptimeMs: Date.now() - deps.startedAtMs,
       ...relay,
     });
+  });
+
+  router.get('/metrics', (ctx) => {
+    const body = deps.metrics.renderPrometheus({
+      uptimeMs: Date.now() - deps.startedAtMs,
+      dbDriver: deps.dbDriver,
+      dbHealthy: deps.isDbHealthy(),
+      relay: deps.getRelayStats(),
+    });
+    ctx.res.statusCode = 200;
+    ctx.res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    ctx.res.setHeader('Content-Length', Buffer.byteLength(body, 'utf8'));
+    ctx.res.end(body);
   });
 
   router.get('/api/v1/ice-servers', (ctx) => {

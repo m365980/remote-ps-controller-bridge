@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ps-bridge-gamepad-companion"
+version = "0.1.0"
+description = "Cross-platform UDP virtual DualShock 4 companion daemon for PS Bridge VirtualGamepadDriver."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "PS Bridge Contributors" }]
+keywords = ["playstation", "remote-play", "gamepad", "vigembus", "uinput", "ipc"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: System :: Hardware",
+]
+# Core daemon and tests use the Python standard library only.
+dependencies = []
+
+[project.optional-dependencies]
+windows = ["vgamepad>=0.1.0"]
+linux = ["evdev>=1.6.0"]
+
+[project.scripts]
+ps-bridge-companion = "companion.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["companion*"]

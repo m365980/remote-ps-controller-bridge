@@ -5,7 +5,10 @@ import 'package:ps_bridge_app/main.dart';
 import 'package:ps_bridge_app/providers/app_providers.dart';
 
 Widget _wrap(String initialRoute) {
-  return ProviderScope(child: PsBridgeApp(initialRoute: initialRoute));
+  return ProviderScope(
+    overrides: [settingsStoreProvider.overrideWithValue(InMemorySettingsStore())],
+    child: PsBridgeApp(initialRoute: initialRoute),
+  );
 }
 
 void _useTallViewport(WidgetTester tester) {

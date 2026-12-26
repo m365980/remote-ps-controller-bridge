@@ -27,6 +27,13 @@ import {
   TAKION_PKT_RUMBLE_EVENT,
   TAKION_PKT_VIDEO_STREAM,
 } from './takionFeedback.js';
+import { runSenkushaProbe, type SenkushaProbeResult } from './senkushaProbe.js';
+import {
+  createSessionCtrlKeyShare,
+  negotiateRpVersion,
+  requestSessionCtrl,
+  type SessionCtrlResponse,
+} from './sessionCtrl.js';
 
 export const DDP_PORT_PS4 = 987;
 export const DDP_PORT_PS5 = 9302;
@@ -159,6 +166,8 @@ export class RemotePlayLanDriver implements IPlayStationOutputDriver {
   private audioPacketsDiscarded = 0;
   private otherIncomingPacketsDiscarded = 0;
   private rumbleEventsReceived = 0;
+  private lastSenkushaProbe: SenkushaProbeResult | null = null;
+  private negotiatedRpVersion: string | null = null;
 
   /**
    * Sends UDP `SRCH * HTTP/1.1` probes on ports 987 (PS4) and 9302 (PS5) and returns
@@ -338,7 +347,9 @@ export class RemotePlayLanDriver implements IPlayStationOutputDriver {
     this.takionPort = config.takionPort ?? config.port ?? RP_TAKION_PORT;
     this.senkushaPort = config.senkushaPort ?? RP_SENKUSHA_PORT;
     this.sessionCtrlPort = config.sessionCtrlPort ?? RP_SESSION_CTRL_PORT;
-    this.takionVersion = config.takionVersion ?? (this.consoleType === 'PS5' ? 12 : 10);
+    const negotiated = negotiateRpVersion(this.consoleType);
+    this.negotiatedRpVersion = negotiated.rpVersion;
+    this.takionVersion = config.takionVersion ?? negotiated.takionVersion;
     this.onRumble = config.enableRumbleCallback;
     this.sessionKey = config.rpKeyBase64
       ? Buffer.from(config.rpKeyBase64, 'base64')
@@ -439,6 +450,49 @@ export class RemotePlayLanDriver implements IPlayStationOutputDriver {
     }
   }
 
+  /** Runs an optional Senkusha UDP 9297 RTT & MTU probe against the target console. */
+  public async probeSenkusha(options?: {
+    host?: string;
+    port?: number;
+    pingCount?: number;
+    timeoutMs?: number;
+  }): Promise<SenkushaProbeResult> {
+    const result = await runSenkushaProbe({
+      host: options?.host ?? this.host,
+      port: options?.port ?? this.senkushaPort,
+      pingCount: options?.pingCount,
+      timeoutMs: options?.timeoutMs,
+    });
+    this.lastSenkushaProbe = result;
+    return result;
+  }
+
+  /** Issues a `/sce/rp/session/ctrl` request over TCP 9295 with ECDH P-256 key share. */
+  public async requestSessionControl(params: {
+    host?: string;
+    port?: number;
+    registKey: string;
+    rpKeyBase64: string;
+    rpVersion?: string;
+    timeoutMs?: number;
+  }): Promise<SessionCtrlResponse> {
+    const keyShare = createSessionCtrlKeyShare();
+    return requestSessionCtrl({
+      host: params.host ?? this.host,
+      port: params.port ?? this.sessionCtrlPort,
+      consoleType: this.consoleType,
+      registKey: params.registKey,
+      rpKeyBase64: params.rpKeyBase64,
+      rpVersion: params.rpVersion ?? this.negotiatedRpVersion ?? undefined,
+      keyShare,
+      timeoutMs: params.timeoutMs,
+    });
+  }
+
+  public getLastSenkushaProbe(): SenkushaProbeResult | null {
+    return this.lastSenkushaProbe;
+  }
+
   public getMetrics(): RemotePlayDriverMetrics {
     return {
       feedbackStatePacketsSent: this.feedbackStatePacketsSent,
@@ -457,7 +511,7 @@ export class RemotePlayLanDriver implements IPlayStationOutputDriver {
       consoleType: this.consoleType,
       host: this.host,
       port: this.takionPort,
-      detail: `Remote Play LAN (Takion v${this.takionVersion}) -> ${this.host}:${this.takionPort} (ctrl:${this.sessionCtrlPort}, probe:${this.senkushaPort}) | state:${this.feedbackStatePacketsSent} evt:${this.feedbackEventPacketsSent} avDropped:${this.videoPacketsDiscarded + this.audioPacketsDiscarded}`,
+      detail: `Remote Play LAN (RP-v${this.negotiatedRpVersion ?? (this.consoleType === 'PS5' ? '12.0' : '10.0')}, Takion v${this.takionVersion}) -> ${this.host}:${this.takionPort} (ctrl:${this.sessionCtrlPort}, probe:${this.senkushaPort}${this.lastSenkushaProbe?.reachable && this.lastSenkushaProbe.rttMs !== null ? `, rtt:${this.lastSenkushaProbe.rttMs.toFixed(2)}ms, mtu:${this.lastSenkushaProbe.probedMtuBytes}` : ''}) | state:${this.feedbackStatePacketsSent} evt:${this.feedbackEventPacketsSent} avDropped:${this.videoPacketsDiscarded + this.audioPacketsDiscarded}`,
       compatibilityNote:
         'Supports native PS5 & PS4 games with zero extra hardware by dropping incoming A/V UDP packets. Retail console session_ctrl requires valid paired rpKey/registKey matching Sony RP-Version (v10 PS4 / v12 PS5).',
       connectedAtMs: this.connectedAtMs,

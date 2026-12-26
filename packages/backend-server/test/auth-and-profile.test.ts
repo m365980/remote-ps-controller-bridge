@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { JwtService } from '../src/auth/JwtService.js';
-import { createPostgresRepositories } from '../src/repositories/PostgresRepositories.js';
+import { createBackendServer } from '../src/server.js';
 import { httpJson, registerUser, startTestServer } from './helpers.js';
 
 describe('Auth, Profile, Security Headers & Persistence', () => {
@@ -173,10 +173,10 @@ describe('Auth, Profile, Security Headers & Persistence', () => {
     }
   });
 
-  it('throws clear NotImplementedError if postgres adapter is explicitly selected', () => {
+  it('throws clear NotImplementedError if DB_DRIVER=postgres is used without injecting a pg.Pool', () => {
     assert.throws(
-      () => createPostgresRepositories({ connectionString: 'postgres://localhost/test' }),
-      /requires the optional "pg" driver/i,
+      () => createBackendServer({ dbDriver: 'postgres', logger: () => {} }),
+      /createPostgresRepositoryBundle/i,
     );
   });
 });

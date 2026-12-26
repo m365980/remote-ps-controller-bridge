@@ -1,0 +1,60 @@
+# syntax=docker/dockerfile:1
+
+# -----------------------------------------------------------------------------
+# Builder stage: compile @ps-bridge/shared-protocol and @ps-bridge/backend-server
+# Node 24 ships built-in node:sqlite without experimental warnings.
+# -----------------------------------------------------------------------------
+FROM node:24-slim AS builder
+
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared-protocol/package.json packages/shared-protocol/tsconfig.json ./packages/shared-protocol/
+COPY packages/backend-server/package.json packages/backend-server/tsconfig.json ./packages/backend-server/
+COPY packages/ps-bridge/package.json ./packages/ps-bridge/
+
+RUN npm ci
+
+COPY packages/shared-protocol/src ./packages/shared-protocol/src
+COPY packages/shared-protocol/test ./packages/shared-protocol/test
+COPY packages/backend-server/src ./packages/backend-server/src
+COPY packages/backend-server/test ./packages/backend-server/test
+
+RUN npm run build -w @ps-bridge/shared-protocol \
+  && npm run build -w @ps-bridge/backend-server
+
+# -----------------------------------------------------------------------------
+# Runtime stage: production deps only, non-root node user, persistent /data dir
+# -----------------------------------------------------------------------------
+FROM node:24-slim AS runtime
+
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000 \
+    DB_DRIVER=sqlite \
+    SQLITE_PATH=/data/ps-bridge.sqlite
+
+COPY package.json package-lock.json ./
+COPY packages/shared-protocol/package.json ./packages/shared-protocol/
+COPY packages/backend-server/package.json ./packages/backend-server/
+COPY packages/ps-bridge/package.json ./packages/ps-bridge/
+
+RUN npm ci --omit=dev --ignore-scripts \
+  && npm cache clean --force \
+  && mkdir -p /data \
+  && chown -R node:node /data /app
+
+COPY --from=builder --chown=node:node /app/packages/shared-protocol/dist ./packages/shared-protocol/dist
+COPY --from=builder --chown=node:node /app/packages/backend-server/dist ./packages/backend-server/dist
+
+USER node
+
+EXPOSE 3000
+VOLUME ["/data"]
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["node", "-e", "const port = process.env.PORT || '3000'; fetch(`http://127.0.0.1:${port}/health`).then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1));"]
+
+ENTRYPOINT ["node", "packages/backend-server/dist/src/cli.js"]

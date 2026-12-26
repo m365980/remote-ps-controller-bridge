@@ -9,12 +9,32 @@ async function main(): Promise<void> {
     wsUrl: info.wsUrl,
     dbDriver: instance.config.dbDriver,
     sqlitePath: instance.config.sqlitePath,
+    logLevel: instance.config.logLevel,
   });
 
+  let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     instance.config.logger('info', `Received ${signal}; shutting down gracefully.`);
-    await instance.close();
-    process.exit(0);
+
+    const forceTimer = setTimeout(() => {
+      instance.config.logger('error', 'Graceful shutdown timed out; forcing exit.');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref?.();
+
+    try {
+      await instance.close();
+      clearTimeout(forceTimer);
+      process.exit(0);
+    } catch (err) {
+      clearTimeout(forceTimer);
+      instance.config.logger('error', 'Error during graceful shutdown', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      process.exit(1);
+    }
   };
 
   process.on('SIGINT', () => void shutdown('SIGINT'));

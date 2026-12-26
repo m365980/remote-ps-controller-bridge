@@ -1,5 +1,6 @@
 export { createBackendServer, type BackendServerInstance } from './server.js';
-export { resolveConfig, parseIceServersFromEnv, type BackendServerConfig, type DatabaseDriverKind, type IceServerConfig } from './config.js';
+export { resolveConfig, parseIceServersFromEnv, type BackendServerConfig, type DatabaseDriverKind, type IceServerConfig, type LogLevel } from './config.js';
+export { MetricsRegistry, type MetricsSnapshotInput } from './metrics.js';
 export * from './errors.js';
 export * from './types.js';
 export * from './repositories/index.js';

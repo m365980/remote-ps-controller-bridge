@@ -8,6 +8,7 @@ export interface IceServerConfig {
 }
 
 export type DatabaseDriverKind = 'sqlite' | 'postgres';
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'silent';
 
 export interface BackendServerConfig {
   host: string;
@@ -15,6 +16,7 @@ export interface BackendServerConfig {
   dbDriver: DatabaseDriverKind;
   sqlitePath: string;
   postgresUrl?: string;
+  logLevel: LogLevel;
   jwtSecret: string;
   jwtSecretIsEphemeral: boolean;
   jwtIssuer: string;
@@ -87,8 +89,23 @@ export function resolveConfig(
 
   const portEnv = env['PORT'] ? Number.parseInt(env['PORT'], 10) : undefined;
   const dbDriverEnv = env['DB_DRIVER'] === 'postgres' ? 'postgres' : 'sqlite';
+  const rawLogLevel = env['LOG_LEVEL']?.toLowerCase();
+  const logLevel: LogLevel =
+    overrides.logLevel ??
+    (rawLogLevel === 'debug' || rawLogLevel === 'info' || rawLogLevel === 'warn' || rawLogLevel === 'error' || rawLogLevel === 'silent'
+      ? rawLogLevel
+      : 'info');
+
+  const LEVEL_PRIORITY: Record<LogLevel, number> = {
+    debug: 10,
+    info: 20,
+    warn: 30,
+    error: 40,
+    silent: 99,
+  };
 
   const defaultLogger: BackendServerConfig['logger'] = (level, message, meta) => {
+    if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[logLevel]) return;
     const line = JSON.stringify({
       ts: new Date().toISOString(),
       level,
@@ -111,6 +128,7 @@ export function resolveConfig(
     dbDriver: overrides.dbDriver ?? dbDriverEnv,
     sqlitePath: overrides.sqlitePath ?? env['SQLITE_PATH'] ?? join(process.cwd(), 'data', 'ps-bridge.sqlite'),
     postgresUrl: overrides.postgresUrl ?? env['DATABASE_URL'],
+    logLevel,
     jwtSecret,
     jwtSecretIsEphemeral,
     jwtIssuer: overrides.jwtIssuer ?? env['JWT_ISSUER'] ?? 'ps-bridge-backend',

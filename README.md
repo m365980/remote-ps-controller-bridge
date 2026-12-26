@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-26+-339933.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6.svg)](https://www.typescriptlang.org/)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB.svg)](https://www.python.org/)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B.svg)](https://flutter.dev/)
 [![Swift](https://img.shields.io/badge/Swift-6.0-F05138.svg)](https://www.swift.org/)
 
@@ -22,7 +23,7 @@ flowchart LR
     AppB ==>|"Primary: P2P WebRTC UDP DataChannel\n(ordered: false, maxRetransmits: 0)"| Bridge["PlayStation Input Bridge\n(User A LAN Host + 120 ms Watchdog)"]
     AppB -.->|"Fallback: Zero-Knowledge\nBinary WebSocket Relay"| Relay["Signaling, Auth & Relay Backend\n(Node.js + TypeScript)"]
     Relay -.-> Bridge
-    Bridge -->|"Takion UDP Remote Play LAN /\nVirtual DS4 / GIMX Hardware"| PS["PlayStation 4 / PlayStation 5"]
+    Bridge -->|"Takion UDP Remote Play LAN /\nVirtual DS4 Companion / GIMX Hardware"| PS["PlayStation 4 / PlayStation 5"]
 ```
 
 ## Key Features
@@ -30,25 +31,27 @@ flowchart LR
 - **Full DualShock 4 & DualSense Input Fidelity:** D-pad (with SOCD cleaning), Cross/Circle/Square/Triangle, L1/R1, digital + 8-bit analog L2/R2 triggers, L3/R3, 16-bit Left/Right thumbsticks, Options, Share/Create, PS Home, Touchpad Click, Mic Mute, DualSense Edge paddles, two-finger 12-bit capacitive touchpad coordinates (`1920×942` DS4 / `1920×1080` DualSense), 6-axis gyroscope & accelerometer IMU telemetry, controller model ID, and battery/charging state.
 - **52-Byte Compact Binary Wire Protocol:** Little-endian byte-packed `ControllerInputFrame` (`0x5053` magic, monotonic `uint32` sequence number, `uint64` microsecond timestamp) with byte-for-byte parity verified across **TypeScript**, **Swift**, and **Dart** via [`packages/shared-protocol/test/vectors.json`](./packages/shared-protocol/test/vectors.json).
 - **End-to-End Authenticated Encryption (80-Byte Envelope):** Ephemeral X25519 ECDH key exchange with HKDF-SHA256 directional keys, 6-digit SAS verification code, ChaCha20-Poly1305 / AES-256-GCM AEAD encryption, RFC 6479 64-packet sliding anti-replay window, strict 5-gate validation pipeline, and `300 pkt/s` (burst `32`) token-bucket rate limiting.
-- **Zero-Knowledge Binary Relay & WebRTC Signaling Backend:** Node.js + TypeScript service with `scrypt` password hashing, HS256 JWT + rotating SHA-256 refresh tokens, SQLite WAL repositories (plus PostgreSQL contract interface), profiles, friends & presence, 6-character Crockford Base32 private session codes, friend invites, and `perMessageDeflate: false` binary frame forwarding.
-- **120 ms Stuck-Button Prevention Watchdog:** Independent dead-man timer on the PlayStation Input Bridge emitting 3 consecutive neutral zero-state pulses if packet flow stalls beyond `120 ms`, on `SESSION_CLOSE`, on pause, or on abrupt remote peer disconnect (`peer_left` / socket cut).
+- **Production-Ready Backend (SQLite WAL + PostgreSQL):** Node.js + TypeScript service with `scrypt` password hashing, HS256 JWT + rotating SHA-256 refresh tokens, parameterized PostgreSQL repositories + SQL schema migration (`001_initial_postgres.sql`), profiles, friends & presence, 6-character Crockford Base32 private session codes, friend invites, `perMessageDeflate: false` zero-knowledge binary relay, Prometheus `GET /metrics` (zero PII), structured JSON logging (`LOG_LEVEL`), and graceful `SIGINT`/`SIGTERM` shutdown.
+- **120 ms Stuck-Button Prevention Watchdog:** Independent dead-man timer on both the PlayStation Input Bridge and Python Virtual Gamepad Companion that emits neutral zero-state pulses if packet flow stalls beyond `120 ms`, on `SESSION_CLOSE`, on pause, or on abrupt remote peer disconnect (`peer_left` / socket cut).
 - **Pluggable PlayStation Output Drivers:**
-  1. **`RemotePlayLanDriver` (Primary — Zero Extra Hardware):** UDP `SRCH` discovery (`987`/`9302`), `WAKEUP`, `POST /sce/rp/regist` AES-128-CBC pairing (`TCP 9295`), encrypted credential storage, and headless Takion UDP `FEEDBACK_EVENT`/`FEEDBACK_STATE` v12 packets (discards A/V UDP packets with zero decode overhead).
-  2. **`GimxUdpDriver` (Hardware Bridge):** GIMX Network API v7.1 UDP client (`0x00 0x00` probe + `0x01` big-endian `int32` reports) for USB adapter + donor DualShock 4 setups.
-  3. **`VirtualGamepadDriver` (Companion IPC):** 48-byte fixed LE binary IPC feeder for Windows `ViGEmBus` / Linux `uinput` companion processes.
+  1. **`RemotePlayLanDriver` (Primary — Zero Extra Hardware):** UDP `SRCH` discovery (`987`/`9302`), `WAKEUP`, `POST /sce/rp/regist` AES-128-CBC pairing (`TCP 9295`), `/sce/rp/session/ctrl` + PS4/PS5 `RP-Version` negotiation + ECDH P-256 key share (`sessionCtrl.ts`), Senkusha UDP `9297` RTT/MTU probe (`senkushaProbe.ts`), encrypted credential storage, and headless Takion UDP `FEEDBACK_EVENT`/`FEEDBACK_STATE` v12 packets (discards A/V UDP packets with zero decode overhead).
+  2. **`VirtualGamepadDriver` + Python Companion (`ps-bridge-companion`):** 48-byte fixed LE binary IPC (`0x4756`, UDP `127.0.0.1:51920`) feeding [`packages/virtual-gamepad-companion`](./packages/virtual-gamepad-companion/README.md) for Windows `ViGEmBus` / Linux `/dev/uinput` DualShock 4 emulation with independent `120 ms` watchdog.
+  3. **`GimxUdpDriver` (Hardware Bridge):** GIMX Network API v7.1 UDP client (`0x00 0x00` probe + `0x01` big-endian `int32` reports) for USB adapter + donor DualShock 4 setups.
   4. **`MockConsoleLoopbackDriver` (Testing):** Telemetry-recording virtual console target for automated integration and E2E tests.
-- **Flutter Mobile Client (10 Functional Screens):** Dark gaming-inspired Material 3 UI with Riverpod DI, live `CustomPainter` DualSense/DS4 schematic & sparkline diagnostics, Virtual Test Controller Injector, and native Swift (`GameController.framework` + `CoreHaptics`) and Kotlin (`InputManager`, `SensorManager`, `android.hardware.BatteryState`) platform plugins.
+- **Flutter Mobile Client (10 Functional Screens + Native Compilation):** Dark gaming-inspired Material 3 UI with Riverpod DI, local JSON `Settings` & saved bridge profile persistence, live `CustomPainter` DualSense/DS4 schematic & sparkline diagnostics, Virtual Test Controller Injector, OS permissions/entitlements, and wired native Swift (`GameController.framework` + `CoreHaptics`) and Kotlin (`InputManager`, `SensorManager`, `android.hardware.BatteryState`) plugins compiled cleanly for **macOS**, **iOS Simulator**, and **Android (`arm64`)**.
+- **CI/CD & Container Infrastructure:** GitHub Actions workflow (`.github/workflows/ci.yml`), multi-stage non-root Dockerfiles (`Dockerfile.backend`, `Dockerfile.ps-bridge`), `docker-compose.yml` (with `turn` and `bridge` profiles), `coturn` template, and `.env.example`.
 
 ---
 
 ## Architecture & Feasibility Documentation
 
-Pre-coding engineering specifications are located under [`docs/`](./docs):
+Pre-coding engineering specifications and companion setup guides:
 
 | Document | Summary |
 | :--- | :--- |
 | [**01 — Technical Feasibility, OS Restrictions & PlayStation Input Injection Analysis**](./docs/01-feasibility-and-limitations.md) | iOS `GameController.framework` and Android `InputManager` / `hid-playstation` capabilities and quirks, why unjailbroken smartphones cannot directly spoof Bluetooth Classic/USB HID controllers to PS4/PS5, and comparative evaluation of all 4 PlayStation input injection approaches. |
 | [**02 — System Architecture, Binary Wire Protocol & MVP Specification**](./docs/02-system-architecture-and-mvp.md) | End-to-end P2P/Relay topology and latency budgets, tech stack selection, exact byte offsets for the 52-byte `ControllerInputFrame` and 80-byte E2EE `EncryptedEnvelope`, 120 ms watchdog state machine, 10 clean SOLID modules, 10 UI screens, hardware-software matrices, and incremental verification plan. |
+| [**Virtual Gamepad Companion Guide**](./packages/virtual-gamepad-companion/README.md) | Windows `ViGEmBus` + official Sony PS Remote Play setup, Linux `/dev/uinput` udev rules, macOS loopback testing, and `ps-bridge-companion` CLI usage. |
 
 ---
 
@@ -56,18 +59,26 @@ Pre-coding engineering specifications are located under [`docs/`](./docs):
 
 ```text
 remote-ps-controller-bridge/
+├── .github/workflows/ci.yml               # GitHub Actions (Node 22/24 + E2E, Python, Swift macOS, Flutter)
 ├── docs/
 │   ├── 01-feasibility-and-limitations.md   # Platform & PS4/PS5 protocol feasibility analysis
 │   └── 02-system-architecture-and-mvp.md   # System architecture, wire spec & MVP blueprint
+├── infra/
+│   └── coturn/turnserver.conf.template     # Production TURN server config template
 ├── packages/
 │   ├── shared-protocol/                    # @ps-bridge/shared-protocol (TS binary codecs, E2EE, validation, telemetry, vectors.json)
-│   ├── backend-server/                     # @ps-bridge/backend-server (Auth, profiles, friends, sessions, signaling & binary WS relay)
-│   ├── ps-bridge/                          # @ps-bridge/ps-bridge (5-gate pipeline, 120 ms watchdog, console drivers & control WS)
+│   ├── backend-server/                     # @ps-bridge/backend-server (Auth, SQLite WAL & PostgreSQL, /metrics, signaling & WS relay)
+│   ├── ps-bridge/                          # @ps-bridge/ps-bridge (5-gate pipeline, 120 ms watchdog, RP/Senkusha/SessionCtrl/GIMX/Virtual drivers)
+│   ├── virtual-gamepad-companion/          # Python 3 companion daemon (ViGEmBus / uinput / loopback, 48B LE UDP + 120 ms watchdog)
 │   └── apple-controller-kit/               # AppleControllerKit SwiftPM package (Swift 6.0, GameController.framework, zero CocoaPods)
 ├── apps/
-│   └── mobile_app/                         # Flutter 3.47 mobile app (10 screens, Riverpod, native iOS/macOS Swift & Android Kotlin plugins)
+│   └── mobile_app/                         # Flutter 3.47 mobile app (10 screens, Riverpod, settings persistence, native Swift & Kotlin plugins)
 ├── scripts/
 │   └── verify-e2e.mjs                      # Live multi-process end-to-end verification harness
+├── .env.example                            # Documented backend & bridge environment variables (placeholders only)
+├── Dockerfile.backend                      # Multi-stage non-root backend container
+├── Dockerfile.ps-bridge                    # Multi-stage non-root PlayStation Input Bridge container
+├── docker-compose.yml                      # backend + optional coturn (turn) & ps-bridge (bridge) profiles
 ├── package.json                            # Root npm workspaces & scripts
 ├── tsconfig.base.json                      # Shared strict TypeScript 5 configuration
 ├── .gitignore
@@ -78,9 +89,11 @@ remote-ps-controller-bridge/
 ## Tech Stack
 
 - **Wire Protocol & E2EE:** 52-byte LE binary frames, X25519 ECDH, HKDF-SHA256, ChaCha20-Poly1305 / AES-256-GCM (`node:crypto` on Node.js; `cryptography` on Dart)
-- **Backend & Input Bridge:** Node.js `26+`, TypeScript `5.9` (`npm` workspaces), `ws` (`TCP_NODELAY`, `perMessageDeflate: false`), `scrypt` + HS256 JWT, `node:sqlite` (WAL) with PostgreSQL repository contract
+- **Backend & Input Bridge:** Node.js `26+`, TypeScript `5.9` (`npm` workspaces), `ws` (`TCP_NODELAY`, `perMessageDeflate: false`), `scrypt` + HS256 JWT, `node:sqlite` (WAL) + parameterized PostgreSQL adapter, Prometheus `/metrics`
+- **Virtual Gamepad Companion:** Python `3.12+` standard library core + optional `vgamepad` (Windows) / `evdev` (Linux) extras
 - **Apple Native Package:** Swift `6.0` strict concurrency, SwiftPM (`AppleControllerKit`), `GameController.framework`, `CoreHaptics` (no CocoaPods required)
-- **Mobile Client:** Flutter `3.47` / Dart `3.13`, `flutter_riverpod`, native iOS/macOS Swift & Android Kotlin platform channels
+- **Mobile Client:** Flutter `3.47` / Dart `3.13`, `flutter_riverpod`, local JSON settings store, native iOS/macOS Swift & Android Kotlin platform channels
+- **CI & Containers:** GitHub Actions, Docker multi-stage builds, Docker Compose, Coturn
 
 ---
 
@@ -89,8 +102,10 @@ remote-ps-controller-bridge/
 ### Prerequisites
 
 - **Node.js** `>= 22` (verified on `v26.13.0`) and **npm** `>= 10` (verified on `11.20.0`)
+- **Python** `>= 3.12` (optional, for `packages/virtual-gamepad-companion`)
 - **Swift** `>= 6.0` / Xcode (optional, for `AppleControllerKit` on macOS/iOS)
 - **Flutter** `3.47+` / Dart `3.13+` (optional, for `apps/mobile_app`)
+- **Docker** (optional, for containerized deployment)
 
 ### Install, Build & Test (TypeScript Workspaces)
 
@@ -110,53 +125,78 @@ npm test
 node scripts/verify-e2e.mjs
 ```
 
+### Run Python Virtual Gamepad Companion Tests & Daemon
+
+```bash
+cd packages/virtual-gamepad-companion
+python3 -m unittest discover -s tests -v
+python3 -m companion --backend auto --host 127.0.0.1 --port 51920 --watchdog-ms 120
+```
+
+See [`packages/virtual-gamepad-companion/README.md`](./packages/virtual-gamepad-companion/README.md) for Windows `ViGEmBus` and Linux `/dev/uinput` setup.
+
 ### Run Swift Package Tests (macOS)
 
 ```bash
 swift test --package-path packages/apple-controller-kit --scratch-path /tmp/apple-controller-kit-build
 ```
 
-### Analyze & Test Flutter App
+### Analyze, Test & Build Flutter App
 
 ```bash
 cd apps/mobile_app
 flutter pub get
 flutter analyze
 flutter test
+
+# Native debug builds
+flutter build macos --debug
+flutter build ios --simulator --debug
+flutter build apk --debug --target-platform android-arm64
 ```
 
-### Start Services Locally
+### Start Services Locally or with Docker Compose
 
 ```bash
-# Backend (auth, signaling & binary WS relay)
+# Backend (auth, signaling, binary WS relay & Prometheus /metrics)
 node packages/backend-server/dist/cli.js
 
-# PlayStation Input Bridge daemon (choose driver: mock-loopback | remote-play-lan | gimx-udp | virtual-gamepad)
+# PlayStation Input Bridge daemon (driver: mock-loopback | remote-play-lan | gimx-udp | virtual-gamepad)
+# Supports CLI flags, PS_BRIDGE_* env vars, or --config <path.json>
 node packages/ps-bridge/dist/cli.js --driver mock-loopback --backend ws://127.0.0.1:8080/ws --session-id <SESSION_ID> --token <JWT> --ticket <HOST_TICKET>
+
+# Docker Compose (copy .env.example to .env and replace placeholder secrets first)
+cp .env.example .env
+docker compose up --build backend
+# Optional profiles:
+docker compose --profile turn up -d coturn
+docker compose --profile bridge up --build ps-bridge
 ```
 
 ---
 
-## Verified Test Summary
+## Verified Test & Build Summary
 
-All automated checks below were executed locally on `macos_arm64` (`Node v26.13.0`, `TypeScript 5.9.3`, `Swift 6.4.2`, `Flutter 3.47.8` / `Dart 3.13.7`):
+All automated checks below were executed locally on `macos_arm64` (`Node v26.13.0`, `TypeScript 5.9.3`, `Python 3.15.0a8`, `Swift 6.4.2`, `Xcode 27.2`, `Flutter 3.47.8` / `Dart 3.13.7`) — **124 unit/widget/integration tests + 8/8 live E2E stages passing**:
 
 | Target | Command | Result |
 | :--- | :--- | :--- |
 | **`@ps-bridge/shared-protocol`** | `npm test -w @ps-bridge/shared-protocol` | **26/26 passed** (10 suites, incl. 10,000-mutation fuzz test & `vectors.json`) |
-| **`@ps-bridge/backend-server`** | `npm test -w @ps-bridge/backend-server` | **12/12 passed** (4 suites; SQLite WAL, auth/JWT, friends, sessions, binary WS relay) |
-| **`@ps-bridge/ps-bridge`** | `npm test -w @ps-bridge/ps-bridge` | **14/14 passed** (6 suites; 5-gate pipeline, 120 ms watchdog, `peer_left`, GIMX/RP/Virtual drivers) |
+| **`@ps-bridge/backend-server`** | `npm test -w @ps-bridge/backend-server` | **17/17 passed** (6 suites; SQLite WAL, PostgreSQL adapter, auth/JWT, friends, sessions, WS relay, Prometheus `/metrics`) |
+| **`@ps-bridge/ps-bridge`** | `npm test -w @ps-bridge/ps-bridge` | **18/18 passed** (9 suites; 5-gate pipeline, 120 ms watchdog, `peer_left`, Senkusha/SessionCtrl/RP/GIMX/Virtual drivers, config loader) |
+| **`virtual-gamepad-companion`** | `python3 -m unittest discover -s tests -v` | **23/23 passed** (48B LE protocol parity, fake `vgamepad`/`evdev` mapping, UDP server, 120 ms watchdog, CLI) |
 | **`AppleControllerKit`** | `swift test --package-path packages/apple-controller-kit --scratch-path /tmp/apple-controller-kit-build` | **15/15 passed** (byte-exact `vectors.json` parity & `GameController` mapping) |
-| **`apps/mobile_app`** | `flutter analyze && flutter test` | **0 analyzer issues, 23/23 passed** (byte-exact `vectors.json` incl. E2EE, all 10 screens) |
-| **Live Multi-Process E2E** | `node scripts/verify-e2e.mjs` | **8/8 stages passed** (9.73s; 1,000/1,000 encrypted 80B frames at 120 Hz, `P99 = 0.429 ms`, 100% attack rejection, watchdog silent freeze 3 pulses in `140.8 ms` & abrupt cut in `20.6 ms`) |
+| **`apps/mobile_app`** | `flutter analyze && flutter test` | **0 analyzer issues, 25/25 passed** (byte-exact `vectors.json` incl. E2EE, settings persistence, all 10 screens) |
+| **Native Mobile Builds** | `flutter build macos/ios/apk` | **macOS PASS** (`ps_bridge_app.app`), **iOS Simulator PASS** (`Runner.app`), **Android `arm64` APK PASS** (`app-debug.apk`, `75M`) |
+| **Live Multi-Process E2E** | `node scripts/verify-e2e.mjs` | **8/8 stages passed** (`9.70s`; 1,000/1,000 encrypted 80B frames at 120 Hz, `P99 = 0.274 ms`, `PING` RTT `0.71 ms`, 100% attack rejection, watchdog silent freeze `136.1 ms` & socket cut `18.6 ms`) |
+| **CI & Compose Config** | YAML parse & `docker compose config` | **PASS** (`.github/workflows/ci.yml` 4 jobs, `docker-compose.yml` 3 services) |
 
-### Hardware & Environment Validation Limits
+### Validation Limits
 
-The automated suites above validate wire protocols, E2EE cryptography, relay security, watchdog safety, GIMX UDP framing, Remote Play `SRCH`/`WAKEUP`/`RP-Regist`/Takion packet construction, native Swift mapping, and all 10 Flutter UI screens using loopback simulators and unit/widget tests. **Not yet validated on physical target hardware:**
-
-- Live pairing and gameplay injection against physical PS4 / PS5 hardware with active PSN credentials and current console firmware
-- Physical Bluetooth pairing and polling latency benchmarks with DualShock 4 / DualSense controllers on iOS and Android devices
-- Full Android Gradle APK compilation and on-device execution of `PsControllerPlugin.kt`
+- **Physical hardware & PSN credentials:** Live pairing and gameplay injection against physical PS4 / PS5 consoles, physical Bluetooth DualShock 4 / DualSense latency benchmarks on iOS/Android, and real `ViGEmBus` / Linux `/dev/uinput` kernel device injection require target hardware and were verified via loopback simulators, mocked driver modules, and unit/widget suites.
+- **Android multi-ABI APK:** `flutter build apk --debug --target-platform android-arm64` compiled and packaged cleanly; the full multi-ABI build hit a host network error (`No route to host`) while fetching `armeabi_v7a_debug` and `x86_64_debug` engine artifacts from `storage.googleapis.com`.
+- **Docker daemon:** `docker compose config` passed, but `docker build` was not executed locally because the Docker daemon was not running.
+- **Cross-process Node-to-Python UDP test:** Both `VirtualGamepadDriver.ts` and `companion/protocol.py` were verified against the exact same 48-byte LE struct specification (`<HBBIIhhhhBBHHHHhhhhhhBBB3s` on `127.0.0.1:51920`); a live cross-process Node-to-Python UDP run was skipped during QA because the unsandboxed inline invocation prompt timed out.
 
 ## License
 

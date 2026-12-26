@@ -1,0 +1,87 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: ps-bridge-backend
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "${PORT:-3000}"
+      DB_DRIVER: "${DB_DRIVER:-sqlite}"
+      SQLITE_PATH: /data/ps-bridge.sqlite
+    volumes:
+      - ps-bridge-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'const port = process.env.PORT || "3000"; fetch("http://127.0.0.1:" + port + "/health").then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1));'
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # Optional TURN relay server for symmetric-NAT peer-to-peer fallback.
+  # Enable with: docker compose --profile turn up -d
+  # For production, copy infra/coturn/turnserver.conf.template to a private
+  # turnserver.conf (gitignored), set a real static-auth-secret and external-ip,
+  # and mount that file instead.
+  coturn:
+    image: coturn/coturn:latest
+    container_name: ps-bridge-coturn
+    profiles:
+      - turn
+    restart: unless-stopped
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "5349:5349/tcp"
+      - "49160-49200:49160-49200/udp"
+    volumes:
+      - ./infra/coturn/turnserver.conf.template:/etc/coturn/turnserver.conf:ro
+    command:
+      - -c
+      - /etc/coturn/turnserver.conf
+
+  # Optional host-side PlayStation bridge daemon.
+  # Enable with: docker compose --profile bridge up -d
+  # Uses network_mode: host (Linux) so LAN PS4/PS5 DDP discovery/wakeup
+  # (UDP 987/9302) and Remote Play ports (UDP/TCP 9295-9297) work directly.
+  # On macOS/Windows Docker Desktop, run ps-bridge natively on the host instead.
+  ps-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile.ps-bridge
+    container_name: ps-bridge-daemon
+    profiles:
+      - bridge
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PS_BRIDGE_DRIVER: "${PS_BRIDGE_DRIVER:-mock-loopback}"
+      PS_BRIDGE_BACKEND_WS: "${PS_BRIDGE_BACKEND_WS:-ws://127.0.0.1:3000/ws}"
+      PS_BRIDGE_SESSION_CODE: "${PS_BRIDGE_SESSION_CODE:-}"
+      PS_BRIDGE_SESSION_ID: "${PS_BRIDGE_SESSION_ID:-}"
+      PS_BRIDGE_AUTH_TOKEN: "${PS_BRIDGE_AUTH_TOKEN:-}"
+      PS_BRIDGE_TICKET: "${PS_BRIDGE_TICKET:-}"
+      PS_BRIDGE_CONTROL_HOST: "${PS_BRIDGE_CONTROL_HOST:-127.0.0.1}"
+      PS_BRIDGE_CONTROL_PORT: "${PS_BRIDGE_CONTROL_PORT:-9455}"
+      PS_BRIDGE_CONTROL_TOKEN: "${PS_BRIDGE_CONTROL_TOKEN:-}"
+      PS_BRIDGE_TARGET_HOST: "${PS_BRIDGE_TARGET_HOST:-}"
+      PS_BRIDGE_TARGET_PORT: "${PS_BRIDGE_TARGET_PORT:-}"
+      PS_BRIDGE_CONSOLE_TYPE: "${PS_BRIDGE_CONSOLE_TYPE:-PS5}"
+      PS_BRIDGE_UDP_PORT: "${PS_BRIDGE_UDP_PORT:-}"
+      PS_BRIDGE_WATCHDOG_MS: "${PS_BRIDGE_WATCHDOG_MS:-120}"
+
+volumes:
+  ps-bridge-data:

@@ -6,70 +6,74 @@ import '../diagnostics/diagnostics.dart';
 import '../input_capture/input_capture.dart';
 import '../realtime_comm/models.dart';
 import '../session_management/session_management.dart';
+import 'settings_store.dart';
 
-// ---------------------------------------------------------------------------
-// App Settings
-// ---------------------------------------------------------------------------
-class AppSettings {
-  const AppSettings({
-    this.backendUrl = 'http://127.0.0.1:3000',
-    this.bridgeUrl = 'ws://127.0.0.1:9455',
-    this.calibration = const CaptureCalibrationConfig(),
-    this.transportPreference = TransportPreference.autoP2pThenRelay,
-    this.preferredDriver = DriverMode.remotePlayLan,
-  });
-
-  final String backendUrl;
-  final String bridgeUrl;
-  final CaptureCalibrationConfig calibration;
-  final TransportPreference transportPreference;
-  final DriverMode preferredDriver;
-
-  AppSettings copyWith({
-    String? backendUrl,
-    String? bridgeUrl,
-    CaptureCalibrationConfig? calibration,
-    TransportPreference? transportPreference,
-    DriverMode? preferredDriver,
-  }) => AppSettings(
-    backendUrl: backendUrl ?? this.backendUrl,
-    bridgeUrl: bridgeUrl ?? this.bridgeUrl,
-    calibration: calibration ?? this.calibration,
-    transportPreference: transportPreference ?? this.transportPreference,
-    preferredDriver: preferredDriver ?? this.preferredDriver,
-  );
-}
+export 'settings_store.dart';
 
 class AppSettingsNotifier extends StateNotifier<AppSettings> {
-  AppSettingsNotifier(this._httpClient) : super(const AppSettings());
+  AppSettingsNotifier(this._httpClient, this._store) : super(const AppSettings()) {
+    loadPersisted();
+  }
 
   final BackendHttpClient _httpClient;
+  final ISettingsStore _store;
 
-  void setBackendUrl(String url) {
+  Future<void> loadPersisted() async {
+    final loaded = await _store.load();
+    if (loaded == null || !mounted) return;
+    _httpClient.baseUrl = loaded.backendUrl;
+    state = loaded;
+  }
+
+  Future<void> _updateAndSave(AppSettings next) async {
+    state = next;
+    await _store.save(next);
+  }
+
+  Future<void> setBackendUrl(String url) async {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return;
     _httpClient.baseUrl = trimmed;
-    state = state.copyWith(backendUrl: trimmed);
+    await _updateAndSave(state.copyWith(backendUrl: trimmed));
   }
 
-  void setBridgeUrl(String url) {
+  Future<void> setBridgeUrl(String url) async {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return;
-    state = state.copyWith(bridgeUrl: trimmed);
+    final updatedSaved = <String>[
+      trimmed,
+      ...state.savedBridgeUrls.where((u) => u != trimmed),
+    ].take(6).toList(growable: false);
+    await _updateAndSave(
+      state.copyWith(bridgeUrl: trimmed, savedBridgeUrls: updatedSaved),
+    );
   }
 
-  void updateCalibration(CaptureCalibrationConfig calibration) {
-    state = state.copyWith(calibration: calibration);
+  Future<void> removeSavedBridgeUrl(String url) async {
+    final remaining = state.savedBridgeUrls.where((u) => u != url).toList(growable: false);
+    await _updateAndSave(
+      state.copyWith(
+        savedBridgeUrls: remaining.isEmpty ? const ['ws://127.0.0.1:9455'] : remaining,
+      ),
+    );
   }
 
-  void setTransportPreference(TransportPreference preference) {
-    state = state.copyWith(transportPreference: preference);
+  Future<void> updateCalibration(CaptureCalibrationConfig calibration) async {
+    await _updateAndSave(state.copyWith(calibration: calibration));
   }
 
-  void setPreferredDriver(DriverMode mode) {
-    state = state.copyWith(preferredDriver: mode);
+  Future<void> setTransportPreference(TransportPreference preference) async {
+    await _updateAndSave(state.copyWith(transportPreference: preference));
+  }
+
+  Future<void> setPreferredDriver(DriverMode mode) async {
+    await _updateAndSave(state.copyWith(preferredDriver: mode));
   }
 }
+
+final settingsStoreProvider = Provider<ISettingsStore>((ref) {
+  return JsonFileSettingsStore(JsonFileSettingsStore.defaultSettingsFile());
+});
 
 // ---------------------------------------------------------------------------
 // Core Service Providers (DIP composition root)
@@ -144,7 +148,10 @@ final sessionCoordinatorProvider = Provider<ISessionCoordinator>((ref) {
 // ---------------------------------------------------------------------------
 final appSettingsProvider =
     StateNotifierProvider<AppSettingsNotifier, AppSettings>((ref) {
-  return AppSettingsNotifier(ref.watch(backendHttpClientProvider));
+  return AppSettingsNotifier(
+    ref.watch(backendHttpClientProvider),
+    ref.watch(settingsStoreProvider),
+  );
 });
 
 class AuthController extends StateNotifier<AuthState> {

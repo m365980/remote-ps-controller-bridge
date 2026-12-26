@@ -4,6 +4,7 @@ import {
   BridgeInjectionPipeline,
   DirectUdpTransport,
   GimxUdpDriver,
+  loadBridgeConfig,
   MockConsoleLoopbackDriver,
   RelayPeerClient,
   RemotePlayLanDriver,
@@ -12,62 +13,6 @@ import {
   type IPlayStationOutputDriver,
   type PlayStationDriverId,
 } from './index.js';
-
-interface CliConfig {
-  driver: PlayStationDriverId;
-  backendWsUrl?: string;
-  sessionCode?: string;
-  sessionId?: string;
-  authToken?: string;
-  ticket?: string;
-  controlHost: string;
-  controlPort: number;
-  controlToken?: string;
-  targetHost?: string;
-  targetPort?: number;
-  consoleType: 'PS4' | 'PS5';
-  directUdpPort?: number;
-  watchdogTimeoutMs: number;
-}
-
-function parseArgs(argv: string[]): CliConfig {
-  const getFlag = (name: string): string | undefined => {
-    const prefix = `--${name}=`;
-    for (let i = 0; i < argv.length; i += 1) {
-      const arg = argv[i]!;
-      if (arg === `--${name}` && argv[i + 1] !== undefined) {
-        return argv[i + 1];
-      }
-      if (arg.startsWith(prefix)) {
-        return arg.slice(prefix.length);
-      }
-    }
-    return undefined;
-  };
-
-  const driver = (getFlag('driver') ?? process.env.PS_BRIDGE_DRIVER ?? 'mock-loopback') as PlayStationDriverId;
-  const controlPortRaw = getFlag('control-port') ?? process.env.PS_BRIDGE_CONTROL_PORT ?? '9455';
-  const targetPortRaw = getFlag('target-port') ?? process.env.PS_BRIDGE_TARGET_PORT;
-  const directUdpRaw = getFlag('udp-port') ?? process.env.PS_BRIDGE_UDP_PORT;
-  const watchdogRaw = getFlag('watchdog-ms') ?? process.env.PS_BRIDGE_WATCHDOG_MS ?? '120';
-
-  return {
-    driver,
-    backendWsUrl: getFlag('backend') ?? process.env.PS_BRIDGE_BACKEND_WS,
-    sessionCode: getFlag('session-code') ?? process.env.PS_BRIDGE_SESSION_CODE,
-    sessionId: getFlag('session-id') ?? process.env.PS_BRIDGE_SESSION_ID,
-    authToken: getFlag('token') ?? process.env.PS_BRIDGE_AUTH_TOKEN,
-    ticket: getFlag('ticket') ?? process.env.PS_BRIDGE_TICKET,
-    controlHost: getFlag('control-host') ?? process.env.PS_BRIDGE_CONTROL_HOST ?? '127.0.0.1',
-    controlPort: Number.parseInt(controlPortRaw, 10),
-    controlToken: getFlag('control-token') ?? process.env.PS_BRIDGE_CONTROL_TOKEN,
-    targetHost: getFlag('target-host') ?? process.env.PS_BRIDGE_TARGET_HOST,
-    targetPort: targetPortRaw ? Number.parseInt(targetPortRaw, 10) : undefined,
-    consoleType: (getFlag('console-type') ?? process.env.PS_BRIDGE_CONSOLE_TYPE) === 'PS4' ? 'PS4' : 'PS5',
-    directUdpPort: directUdpRaw ? Number.parseInt(directUdpRaw, 10) : undefined,
-    watchdogTimeoutMs: Number.parseInt(watchdogRaw, 10),
-  };
-}
 
 function createDriver(driverId: PlayStationDriverId): IPlayStationOutputDriver {
   switch (driverId) {
@@ -91,13 +36,14 @@ function logJson(level: 'info' | 'warn' | 'error', event: string, data?: Record<
 }
 
 async function main(): Promise<void> {
-  const cfg = parseArgs(process.argv.slice(2));
+  const cfg = await loadBridgeConfig(process.argv.slice(2), process.env);
   const remotePlayHelper = new RemotePlayLanDriver();
 
   let activeDriver: IPlayStationOutputDriver = createDriver(cfg.driver);
   let activeSessionCode: string | null = cfg.sessionCode ?? null;
   let relayClient: RelayPeerClient | null = null;
   let directUdp: DirectUdpTransport | null = null;
+  let shuttingDown = false;
 
   await activeDriver.connect({
     host: cfg.targetHost,
@@ -179,6 +125,7 @@ async function main(): Promise<void> {
   logJson('info', 'control_server_listening', {
     url: `ws://${controlAddr.host}:${controlAddr.port}`,
     driver: cfg.driver,
+    configFilePath: cfg.configFilePath ?? null,
   });
 
   if (cfg.directUdpPort !== undefined) {
@@ -210,7 +157,15 @@ async function main(): Promise<void> {
   }
 
   const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logJson('info', 'shutting_down', { signal });
+    // Immediately emit neutral safe state before tearing down sockets.
+    try {
+      activeDriver.applyNeutralSafeState('SESSION_CLOSE');
+    } catch {
+      // Best-effort safety release during shutdown
+    }
     relayClient?.stop();
     await directUdp?.stop();
     pipeline.stop();

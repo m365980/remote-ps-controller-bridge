@@ -269,10 +269,12 @@ class PsControllerPlugin(
         activeSensorManager = null
     }
 
-    private fun listGameControllers(): List<InputDevice> =
-        InputDevice.getDeviceIds()
-            .mapNotNull { InputDevice.getDevice(it) }
-            .filter(::isPlayStationOrGamepad)
+    private fun listGameControllers(): List<InputDevice> = buildList {
+        for (id in InputDevice.getDeviceIds()) {
+            val device = InputDevice.getDevice(id) ?: continue
+            if (isPlayStationOrGamepad(device)) add(device)
+        }
+    }
 
     private fun isPlayStationOrGamepad(device: InputDevice): Boolean {
         val sources = device.sources

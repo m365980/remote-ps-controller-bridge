@@ -1,0 +1,56 @@
+# Coturn TURN/STUN Server Configuration Template
+# Copy to a private turnserver.conf (do NOT commit real secrets!) and replace
+# placeholder values before running in production.
+
+listening-port=3478
+# Enable TLS (TURNS on TCP 5349) once certificates are mounted:
+# tls-listening-port=5349
+# cert=/etc/coturn/certs/fullchain.pem
+# pkey=/etc/coturn/certs/privkey.pem
+
+# Enable STUN/TURN fingerprint attribute per RFC 5389.
+fingerprint
+
+# Preferred authentication: time-limited HMAC REST API credentials.
+# Generate the secret with: openssl rand -hex 32
+use-auth-secret
+static-auth-secret=CHANGE_ME_TO_A_STRONG_RANDOM_SECRET
+
+# Alternative static long-term credentials (mutually exclusive with use-auth-secret):
+# Uncomment ONLY if you disable use-auth-secret and static-auth-secret above.
+# lt-cred-mech
+# user=CHANGE_ME_USER:CHANGE_ME_PASSWORD
+
+realm=turn.example.com
+
+# UDP media/relay port range (must match firewall & docker-compose.yml mappings).
+min-port=49160
+max-port=49200
+
+# Set this on cloud hosts behind NAT (format: <public-ip>/<private-ip> or <public-ip>).
+# external-ip=203.0.113.10/10.0.0.10
+
+# Hardening: block loopback and multicast peer relaying to prevent SSRF/amplification.
+no-loopback-peers
+no-multicast-peers
+
+# Optional public-cloud SSRF hardening: uncomment to block RFC1918/link-local peers.
+# denied-peer-ip=10.0.0.0-10.255.255.255
+# denied-peer-ip=172.16.0.0-172.31.255.255
+# denied-peer-ip=192.168.0.0-192.168.255.255
+# denied-peer-ip=169.254.0.0-169.254.255.255
+# denied-peer-ip=100.64.0.0-100.127.255.255
+
+# Disable legacy/insecure TLS versions and interactive CLI.
+no-cli
+no-tlsv1
+no-tlsv1_1
+
+# Nonce lifetime and basic relay quotas.
+stale-nonce=600
+total-quota=100
+user-quota=12
+
+# Container-friendly structured stdout logging.
+log-file=stdout
+simple-log

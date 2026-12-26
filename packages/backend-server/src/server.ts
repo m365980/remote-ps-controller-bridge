@@ -5,7 +5,7 @@ import { JwtService } from './auth/JwtService.js';
 import { PasswordHasher } from './auth/PasswordHasher.js';
 import { WindowRateLimiter } from './auth/RateLimiter.js';
 import { resolveConfig, type BackendServerConfig } from './config.js';
-import { AppError, NotFoundError } from './errors.js';
+import { AppError, NotFoundError, NotImplementedError } from './errors.js';
 import {
   HttpRouter,
   applySecurityAndCorsHeaders,
@@ -20,10 +20,10 @@ import {
   registerSystemRoutes,
   sendJson,
 } from './http/index.js';
+import { MetricsRegistry } from './metrics.js';
 import { FriendService } from './profiles-friends/FriendService.js';
 import { ProfileService } from './profiles-friends/ProfileService.js';
 import {
-  createPostgresRepositories,
   createSqliteRepositories,
   type RepositoryBundle,
 } from './repositories/index.js';
@@ -39,6 +39,7 @@ export interface BackendServerInstance {
   readonly friendService: FriendService;
   readonly sessionService: SessionService;
   readonly relayHub: SignalingRelayHub;
+  readonly metrics: MetricsRegistry;
   listen(): Promise<{ host: string; port: number; httpUrl: string; wsUrl: string }>;
   close(): Promise<void>;
 }
@@ -57,10 +58,9 @@ export function createBackendServer(
   let repositories: RepositoryBundle;
   let isDbHealthy: () => boolean;
   if (config.dbDriver === 'postgres') {
-    repositories = createPostgresRepositories({
-      connectionString: config.postgresUrl ?? '',
-    });
-    isDbHealthy = () => true;
+    throw new NotImplementedError(
+      'Direct DB_DRIVER=postgres server wiring requires injecting a pg.Pool into createPostgresRepositoryBundle(pool). Use DB_DRIVER=sqlite (default) for standalone execution.',
+    );
   } else {
     const sqliteBundle = createSqliteRepositories(config.sqlitePath);
     repositories = sqliteBundle;
@@ -141,6 +141,7 @@ export function createBackendServer(
   relayHubRef = relayHub;
 
   const startedAtMs = Date.now();
+  const metrics = new MetricsRegistry();
   const router = new HttpRouter();
 
   registerSystemRoutes(router, {
@@ -148,6 +149,7 @@ export function createBackendServer(
     dbDriver: repositories.driver,
     isDbHealthy,
     iceServers: config.iceServers,
+    metrics,
     getRelayStats: () => relayHub.getStats(),
   });
   registerAuthRoutes(router, { authService, authRateLimiter });
@@ -156,17 +158,30 @@ export function createBackendServer(
   registerSessionRoutes(router, { sessionService, joinRateLimiter });
 
   const server = createServer(async (req, res) => {
+    const reqStartMs = performance.now();
     const reqOrigin = typeof req.headers['origin'] === 'string' ? req.headers['origin'] : undefined;
     applySecurityAndCorsHeaders(res, config.corsOrigin, reqOrigin);
 
     const method = (req.method ?? 'GET').toUpperCase();
+    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+
+    res.once('finish', () => {
+      metrics.recordHttpRequest(method, res.statusCode);
+      if (config.logLevel === 'info' || config.logLevel === 'debug') {
+        config.logger('info', 'http_request', {
+          method,
+          path: url.pathname,
+          status: res.statusCode,
+          durationMs: Number((performance.now() - reqStartMs).toFixed(2)),
+        });
+      }
+    });
+
     if (method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
       return;
     }
-
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
     try {
       const match = router.match(method, url.pathname);
@@ -247,6 +262,7 @@ export function createBackendServer(
     friendService,
     sessionService,
     relayHub,
+    metrics,
     listen: () =>
       new Promise((resolve, reject) => {
         server.once('error', reject);

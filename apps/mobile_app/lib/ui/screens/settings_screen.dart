@@ -186,6 +186,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   },
                   child: const Text('Save Endpoints'),
                 ),
+                if (settings.savedBridgeUrls.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text('SAVED BRIDGE PROFILES', style: PsTextStyles.monoLabel),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final url in settings.savedBridgeUrls)
+                        InputChip(
+                          label: Text(url, style: const TextStyle(fontSize: 11.5)),
+                          selected: url == settings.bridgeUrl,
+                          onPressed: () {
+                            _bridgeUrlController.text = url;
+                            notifier.setBridgeUrl(url);
+                          },
+                          onDeleted: settings.savedBridgeUrls.length > 1
+                              ? () => notifier.removeSavedBridgeUrl(url)
+                              : null,
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
