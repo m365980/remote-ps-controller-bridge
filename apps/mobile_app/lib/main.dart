@@ -35,21 +35,47 @@ class PsBridgeApp extends StatelessWidget {
         final Widget page = switch (name) {
           '/welcome' => const WelcomeScreen(),
           '/auth' => AuthScreen(
-              initialTab: settings.arguments is int ? settings.arguments as int : 0,
+              initialTab:
+                  settings.arguments is int ? settings.arguments as int : 0,
             ),
           '/home' => const HomeDashboardScreen(),
           '/controller/connect' => const BluetoothConnectScreen(),
           '/controller/test' => const ControllerTestScreen(),
           '/session/create' => const CreateSessionScreen(),
           '/session/join' => JoinSessionScreen(
-              initialCode: settings.arguments is String ? settings.arguments as String : null,
+              initialCode: settings.arguments is String
+                  ? settings.arguments as String
+                  : null,
             ),
           '/session/active' => const ActiveSessionScreen(),
           '/diagnostics/network' => const NetworkDashboardScreen(),
           '/settings' => const SettingsScreen(),
           _ => const WelcomeScreen(),
         };
-        return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
+
+        return PageRouteBuilder<void>(
+          settings: settings,
+          transitionDuration: const Duration(milliseconds: 180),
+          reverseTransitionDuration: const Duration(milliseconds: 150),
+          pageBuilder: (context, animation, secondaryAnimation) => page,
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.0, 0.02),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        );
       },
     );
   }

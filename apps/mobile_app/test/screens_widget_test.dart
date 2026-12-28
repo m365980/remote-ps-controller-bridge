@@ -95,6 +95,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(crossChip);
+    await tester.pumpAndSettle();
     await tester.tap(crossChip);
     await tester.pumpAndSettle();
     expect(
@@ -172,4 +174,84 @@ void main() {
     );
     expect(signOutBtn, findsOneWidget);
   });
+
+  const allRoutes = <String>[
+    '/welcome',
+    '/auth',
+    '/home',
+    '/controller/connect',
+    '/controller/test',
+    '/session/create',
+    '/session/join',
+    '/session/active',
+    '/diagnostics/network',
+    '/settings',
+  ];
+
+  for (final route in allRoutes) {
+    testWidgets('11. Phone viewport 390x844 renders $route with zero overflow', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(InMemorySettingsStore()),
+            if (route == '/controller/test' || route == '/controller/connect')
+              virtualEnabledProvider.overrideWith((ref) {
+                ref.read(virtualControllerSourceProvider).setEnabled(true);
+                return true;
+              }),
+          ],
+          child: PsBridgeApp(initialRoute: route),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scroll through lazy ListViews so off-screen items are also laid out.
+      final scrollables = find.byType(Scrollable);
+      if (scrollables.evaluate().isNotEmpty) {
+        await tester.drag(scrollables.first, const Offset(0, -1200));
+        await tester.pumpAndSettle();
+        await tester.drag(scrollables.first, const Offset(0, -1200));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('12. Desktop viewport 1280x860 renders $route with zero overflow', (tester) async {
+      tester.view.physicalSize = const Size(1280, 860);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(InMemorySettingsStore()),
+            if (route == '/controller/test' || route == '/controller/connect')
+              virtualEnabledProvider.overrideWith((ref) {
+                ref.read(virtualControllerSourceProvider).setEnabled(true);
+                return true;
+              }),
+          ],
+          child: PsBridgeApp(initialRoute: route),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scrollables = find.byType(Scrollable);
+      if (scrollables.evaluate().isNotEmpty) {
+        await tester.drag(scrollables.first, const Offset(0, -1200));
+        await tester.pumpAndSettle();
+        await tester.drag(scrollables.first, const Offset(0, -1200));
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 }

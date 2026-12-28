@@ -1,5 +1,6 @@
 # Remote PlayStation Controller Bridge
 
+[![CI](https://github.com/m365980/remote-ps-controller-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/m365980/remote-ps-controller-bridge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-26+-339933.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6.svg)](https://www.typescriptlang.org/)
@@ -38,8 +39,22 @@ flowchart LR
   2. **`VirtualGamepadDriver` + Python Companion (`ps-bridge-companion`):** 48-byte fixed LE binary IPC (`0x4756`, UDP `127.0.0.1:51920`) feeding [`packages/virtual-gamepad-companion`](./packages/virtual-gamepad-companion/README.md) for Windows `ViGEmBus` / Linux `/dev/uinput` DualShock 4 emulation with independent `120 ms` watchdog.
   3. **`GimxUdpDriver` (Hardware Bridge):** GIMX Network API v7.1 UDP client (`0x00 0x00` probe + `0x01` big-endian `int32` reports) for USB adapter + donor DualShock 4 setups.
   4. **`MockConsoleLoopbackDriver` (Testing):** Telemetry-recording virtual console target for automated integration and E2E tests.
-- **Flutter Mobile Client (10 Functional Screens + Native Compilation):** Dark gaming-inspired Material 3 UI with Riverpod DI, local JSON `Settings` & saved bridge profile persistence, live `CustomPainter` DualSense/DS4 schematic & sparkline diagnostics, Virtual Test Controller Injector, OS permissions/entitlements, and wired native Swift (`GameController.framework` + `CoreHaptics`) and Kotlin (`InputManager`, `SensorManager`, `android.hardware.BatteryState`) plugins compiled cleanly for **macOS**, **iOS Simulator**, and **Android (`arm64`)**.
+- **Flutter Mobile Client (PlayStation Pro Design System — 10 Functional Screens):** Atmospheric dark Material 3 console UI (`PsAmbientScaffold`, `PsGlassCard`, `PsSignalBars`, `PsCodeDisplay`) with Riverpod DI, local JSON `Settings` & saved bridge profile persistence, sculpted two-tone DualSense vector `ControllerSchematicPainter` (trapezoidal dot-matrix 2-finger touchpad, Edge paddles, L2/R2 gauges), 3D `ImuHorizonPainter`, Dual-Peer Esports HUD, `SparklinePainter` telemetry charts, Virtual Test Controller Injector, responsive mobile (`390×844`) and desktop (`1280×860`) layouts, and native Swift (`GameController.framework` + `CoreHaptics`) and Kotlin (`InputManager`, `SensorManager`, `android.hardware.BatteryState`) plugins compiled cleanly for **macOS**, **iOS Simulator**, and **Android (`arm64`)**.
 - **CI/CD & Container Infrastructure:** GitHub Actions workflow (`.github/workflows/ci.yml`), multi-stage non-root Dockerfiles (`Dockerfile.backend`, `Dockerfile.ps-bridge`), `docker-compose.yml` (with `turn` and `bridge` profiles), `coturn` template, and `.env.example`.
+
+---
+
+## UI Preview & Screenshots
+
+All 6 showcase captures below are rendered directly from the Flutter client at 2× Retina resolution (`2360×1640`) with live DualSense input snapshots and real-time telemetry sparkline samples:
+
+| Welcome & 3-Node E2EE Pipeline | Command-Center Bento Dashboard |
+| :---: | :---: |
+| ![Welcome Hero & E2EE Pipeline](./docs/screenshots/01-welcome.png) | ![Command-Center Home Dashboard](./docs/screenshots/02-home-dashboard.png) |
+| **Sculpted DualSense Diagnostic Lab & 6-Axis IMU** | **Dual-Peer Esports Active Session HUD** |
+| ![Controller Diagnostic Studio](./docs/screenshots/03-controller-test-lab.png) | ![Active Gaming Session HUD](./docs/screenshots/04-active-session-hud.png) |
+| **Live Network Telemetry & Security Counters** | **3-Step Host Wizard & 6-Keycap Room Code** |
+| ![Network Performance Telemetry](./docs/screenshots/05-network-telemetry.png) | ![Create Session Host Wizard](./docs/screenshots/06-create-session.png) |
 
 ---
 
@@ -64,7 +79,8 @@ remote-ps-controller-bridge/
 ├── docs/
 │   ├── 01-feasibility-and-limitations.md   # Platform & PS4/PS5 protocol feasibility analysis
 │   ├── 02-system-architecture-and-mvp.md   # System architecture, wire spec & MVP blueprint
-│   └── 03-hardware-deployment-and-testing.md # Hardware deployment & field validation guide
+│   ├── 03-hardware-deployment-and-testing.md # Hardware deployment & field validation guide
+│   └── screenshots/                        # 2x Retina PlayStation Pro UI showcase captures (01..06)
 ├── infra/
 │   └── coturn/turnserver.conf.template     # Production TURN server config template
 ├── packages/
@@ -181,7 +197,7 @@ docker compose --profile bridge up --build ps-bridge
 
 ## Verified Test & Build Summary
 
-All automated checks below were executed locally on `macos_arm64` (`Node v26.13.0`, `TypeScript 5.9.3`, `Python 3.15.0a8`, `Swift 6.4.2`, `Xcode 27.2`, `Flutter 3.47.8` / `Dart 3.13.7`) — **124 unit/widget/integration tests + 8/8 live E2E stages passing**:
+All automated checks below were executed locally on `macos_arm64` (`Node v26.13.0`, `TypeScript 5.9.3`, `Python 3.15.0a8`, `Swift 6.4.2`, `Xcode 27.2`, `Flutter 3.47.8` / `Dart 3.13.7`) — **144 unit/widget/integration tests + 8/8 live stack E2E stages + 5/5 cross-language companion E2E stages passing**:
 
 | Target | Command | Result |
 | :--- | :--- | :--- |
@@ -190,7 +206,7 @@ All automated checks below were executed locally on `macos_arm64` (`Node v26.13.
 | **`@ps-bridge/ps-bridge`** | `npm test -w @ps-bridge/ps-bridge` | **18/18 passed** (9 suites; 5-gate pipeline, 120 ms watchdog, `peer_left`, Senkusha/SessionCtrl/RP/GIMX/Virtual drivers, config loader) |
 | **`virtual-gamepad-companion`** | `python3 -m unittest discover -s tests -v` | **23/23 passed** (48B LE protocol parity, fake `vgamepad`/`evdev` mapping, UDP server, 120 ms watchdog, CLI) |
 | **`AppleControllerKit`** | `swift test --package-path packages/apple-controller-kit --scratch-path /tmp/apple-controller-kit-build` | **15/15 passed** (byte-exact `vectors.json` parity & `GameController` mapping) |
-| **`apps/mobile_app`** | `flutter analyze && flutter test` | **0 analyzer issues, 25/25 passed** (byte-exact `vectors.json` incl. E2EE, settings persistence, all 10 screens) |
+| **`apps/mobile_app`** | `flutter analyze && flutter test` | **0 analyzer issues, 45/45 passed** (`~1` Retina screenshot generator gated on `GENERATE_SCREENSHOTS=1`; byte-exact `vectors.json` incl. E2EE, settings persistence, all 10 screens across `390×844` phone & `1280×860` desktop w/ `0px` overflow) |
 | **Native Mobile Builds** | `flutter build macos/ios/apk` | **macOS PASS** (`ps_bridge_app.app`), **iOS Simulator PASS** (`Runner.app`), **Android `arm64` APK PASS** (`app-debug.apk`, `75M`) |
 | **Live Multi-Process E2E** | `node scripts/verify-e2e.mjs` | **8/8 stages passed** (`9.70s`; 1,000/1,000 encrypted 80B frames at 120 Hz, `P99 = 0.274 ms`, `PING` RTT `0.71 ms`, 100% attack rejection, watchdog silent freeze `136.1 ms` & socket cut `18.6 ms`) |
 | **Cross-Language Companion E2E** | `node scripts/verify-companion-e2e.mjs` | **5/5 stages passed** (live Node.js `VirtualGamepadDriver` -> Python `CompanionUdpServer` 48B LE UDP: 24/24 byte-exact frames, `120 ms` watchdog auto-reset, strict malformed packet rejection & recovery `seq=100`, graceful exit `0`) |
